@@ -1,0 +1,62 @@
+# Node
+node_modules/
+npm-debug.*
+yarn-error.log
+
+# Expo
+.expo/
+.expo-shared/
+# metro-cache is a temporary directory used by metro bundler
+.metro-cache/
+
+# Expo Application Services (EAS)
+# Ignore build artifacts from EAS command locally
+.eas/
+
+# Local history for editors/IDE's
+.history/
+
+# Build artifacts
+/android/build/
+/android/app/build/
+/android/app/src/main/assets/
+/ios/build/
+
+# For the prebuild command:
+# If you don't want to commit the native folders, uncomment these lines.
+# /android/
+# /ios/
+
+
+# Gradle
+.gradle/
+*.iml
+*.ap_
+*.apk
+*.aab
+*.class
+*.dex
+*.lock
+app/build/
+build/
+
+# IDE specific files
+.idea/
+.vscode/
+
+
+# Dependency managers
+Pods/
+
+# Secrets and keys
+*.jks
+*.p12
+*.key
+*.keystore
+google-services.json # If managed separately, e.g., via environment variables or EAS build secrets
+GoogleService-Info.plist # Same as above
+
+# Others
+# misc/
+# *.show-ios-log
+# *.show-android-log

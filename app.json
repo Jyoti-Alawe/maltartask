@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Salon CRM",
+    "slug": "salon-crm",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "backgroundColor": "#0a0a19"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.saloncrm.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0a0a19"
+      },
+      "package": "com.saloncrm.app"
+    },
+    "scheme": "saloncrm",
+    "plugins": ["expo-router"]
+  }
+}
