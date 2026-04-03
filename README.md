@@ -42,7 +42,7 @@ Then press:
 // Each StylistSection uses its own selector instance
 const selectAppts = useMemo(makeSelectAppointmentsByStylist, []);
 const appointments = useSelector(state => selectAppts(state, stylist.id));
-// Updating Stylist A does NOT re-render Stylist B ✅
+// Updating Stylist A does NOT re-render Stylist B 
 ```
 
 ### Compound Component Pattern

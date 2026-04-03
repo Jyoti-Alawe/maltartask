@@ -2,17 +2,18 @@
 // App.js — Root: Redux Provider + Navigation
 // ============================================================
 import React from "react";
-import { NavigationContainer } from "@react-navigation/native";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Provider } from "react-redux";
-import { store } from "./src/store/index";
+import { store, persistor } from "./src/store/index";
+import { PersistGate } from "redux-persist/integration/react";
 
 import AppNavigator from "./src/navigation/AppNavigator";
 
 export default function App() {
   return (
     <Provider store={store}>
-      <AppNavigator />
+      <PersistGate loading={null} persistor={persistor}>
+        <AppNavigator />
+      </PersistGate>
     </Provider>
   );
 }

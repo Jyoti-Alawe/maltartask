@@ -19,6 +19,13 @@
       "package": "com.saloncrm.app"
     },
     "scheme": "saloncrm",
-    "plugins": ["expo-router"]
+    "plugins": [
+      "expo-router"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2f962f17-d11b-4f37-9b6f-faf517142d9c"
+      }
+    }
   }
 }

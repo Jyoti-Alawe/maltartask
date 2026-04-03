@@ -1,20 +1,26 @@
 import { useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { selectOnline, selectQueue, enqueueAction, processQueue, setOnlineStatus } from "../store";
+import {
+  selectOnline,
+  selectQueue,
+  enqueueAction,
+  processQueue,
+  setOnlineStatus,
+} from "../store";
 
 export function useOfflineQueue() {
   const dispatch = useDispatch();
   const isOnline = useSelector(selectOnline);
-  const queue    = useSelector(selectQueue);
+  const queue = useSelector(selectQueue);
 
   const dispatchWithQueue = useCallback(
     (action) => {
-      dispatch(action); // Always update UI immediately (optimistic)
+      dispatch(action); // Always update UI immediately
       if (!isOnline) {
         dispatch(enqueueAction({ type: action.type, payload: action.payload }));
       }
     },
-    [dispatch, isOnline]
+    [dispatch, isOnline],
   );
 
   const goOnline = useCallback(() => {

@@ -1,8 +1,4 @@
-// ============================================================
-// AgendaScreen — Track B: React Native Vertical Timeline
-// SectionList grouped by stylist
-// ============================================================
-import React, { useMemo, useState, useCallback } from "react";
+import React, { useMemo, useState, useCallback, useEffect } from "react";
 import {
   View,
   Text,
@@ -12,7 +8,6 @@ import {
   Alert,
   Modal,
   TextInput,
-  ScrollView,
   SafeAreaView,
   StatusBar,
 } from "react-native";
@@ -20,41 +15,45 @@ import { useSelector } from "react-redux";
 import {
   selectStylists,
   selectAllAppointments,
-  makeSelectAppointmentsByStylist,
   updateAppointment,
 } from "../store";
 import AppointmentCard from "../components/appointments/AppointmentCard";
 import { useOfflineQueue } from "../hooks/useOfflineQueue";
 import { usePermission } from "../hooks/usePermission";
-import { PermissionGate } from "../components/permissions/PermissionGate";
 import { formatTime } from "../data/mockData";
+import { Picker } from "@react-native-picker/picker";
+//Conflict Check 
+function checkConflict(appointments, appt) {
+  const newStart = new Date(appt.start).getTime();
+  const newEnd = new Date(appt.end).getTime();
 
-// ─── Per-Stylist Row (memoized) ───────────────────────────────
-const StylistAppointmentItem = React.memo(function StylistAppointmentItem({
-  appointment,
-  stylist,
-  onLongPress,
-  onPress,
-}) {
-  return (
+  return appointments.find((a) => {
+    if (a.id === appt.id || a.stylistId !== appt.stylistId) return false;
+
+    const s = new Date(a.start).getTime();
+    const e = new Date(a.end).getTime();
+
+    return newStart < e && newEnd > s;
+  });
+}
+
+// Item Row
+const StylistAppointmentItem = React.memo(
+  ({ appointment, stylist, onPress, onLongPress }) => (
     <View style={styles.itemRow}>
-      {/* Time column */}
       <View style={styles.timeCol}>
         <Text style={styles.timeStart}>{formatTime(appointment.start)}</Text>
         <Text style={styles.timeEnd}>{formatTime(appointment.end)}</Text>
       </View>
 
-      {/* Color bar */}
       <View style={[styles.colorBar, { backgroundColor: stylist.color }]} />
 
-      {/* Card */}
       <View style={{ flex: 1 }}>
         <AppointmentCard
           appointment={appointment}
           stylist={stylist}
           onPress={() => onPress(appointment)}
           onLongPress={() => onLongPress(appointment)}
-          style={{ marginBottom: 0 }}
         >
           <AppointmentCard.Header />
           <AppointmentCard.Details />
@@ -62,104 +61,125 @@ const StylistAppointmentItem = React.memo(function StylistAppointmentItem({
         </AppointmentCard>
       </View>
     </View>
-  );
-});
+  ),
+);
 
-// ─── Edit Time Bottom Sheet ────────────────────────────────────
-function EditTimeModal({ appointment, visible, onClose }) {
+// Edit Modal 
+function EditTimeModal({ appointment, visible, onClose, allAppts, stylists }) {
   const { dispatchWithQueue } = useOfflineQueue();
+
   const [startTime, setStartTime] = useState(
-    appointment ? appointment.start.slice(11, 16) : "09:00",
+    appointment?.start?.slice(11, 16) || "",
   );
-  const [endTime, setEndTime] = useState(
-    appointment ? appointment.end.slice(11, 16) : "10:00",
-  );
+
+  const [endTime, setEndTime] = useState(appointment?.end?.slice(11, 16) || "");
+
+  const [stylistId, setStylistId] = useState(appointment?.stylistId || null);
+
+  // Update state when appointment changes
+  useEffect(() => {
+    if (appointment) {
+      setStartTime(appointment.start.slice(11, 16));
+      setEndTime(appointment.end.slice(11, 16));
+      setStylistId(appointment.stylistId);
+    }
+  }, [appointment]);
 
   if (!appointment) return null;
 
   const handleSave = () => {
     const datePrefix = appointment.start.slice(0, 10);
+
+    const updated = {
+      ...appointment,
+      stylistId,
+      start: `${datePrefix}T${startTime}:00`,
+      end: `${datePrefix}T${endTime}:00`,
+    };
+
+    // Conflict Check
+    const conflict = checkConflict(allAppts, updated);
+
+    if (conflict) {
+      Alert.alert(
+        "Conflict!",
+        "This time slot is already booked for this stylist.",
+      );
+      return;
+    }
+
+    // Update / Move Appointment
     dispatchWithQueue(
       updateAppointment({
         id: appointment.id,
-        start: `${datePrefix}T${startTime}:00`,
-        end: `${datePrefix}T${endTime}:00`,
+        stylistId: stylistId,
+        start: updated.start,
+        end: updated.end,
       }),
     );
+
     onClose();
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <TouchableOpacity
-        style={styles.modalOverlay}
-        activeOpacity={1}
-        onPress={onClose}
-      >
-        <View style={styles.bottomSheet}>
-          {/* Handle */}
-          <View style={styles.handle} />
+    <Modal visible={visible} transparent animationType="slide">
+      <View style={styles.overlay}>
+        <View style={styles.sheet}>
+          <Text style={styles.title}>Edit Appointment</Text>
 
-          <Text style={styles.sheetTitle}>Edit Time</Text>
-          <Text style={styles.sheetSubtitle}>
+          <Text style={styles.subtitle}>
             {appointment.clientName} · {appointment.service}
           </Text>
 
-          <View style={styles.timeInputRow}>
-            <View style={styles.timeInputGroup}>
-              <Text style={styles.inputLabel}>START TIME</Text>
-              <TextInput
-                value={startTime}
-                onChangeText={setStartTime}
-                placeholder="09:00"
-                placeholderTextColor="#475569"
-                style={styles.timeInput}
-                keyboardType="numbers-and-punctuation"
-              />
-            </View>
-            <View style={styles.timeInputGroup}>
-              <Text style={styles.inputLabel}>END TIME</Text>
-              <TextInput
-                value={endTime}
-                onChangeText={setEndTime}
-                placeholder="10:00"
-                placeholderTextColor="#475569"
-                style={styles.timeInput}
-                keyboardType="numbers-and-punctuation"
-              />
-            </View>
+          {/* Start Time */}
+          <Text style={styles.label}>Start Time</Text>
+          <TextInput
+            value={startTime}
+            onChangeText={setStartTime}
+            placeholder="09:00"
+            style={styles.input}
+          />
+
+          {/* End Time */}
+          <Text style={styles.label}>End Time</Text>
+          <TextInput
+            value={endTime}
+            onChangeText={setEndTime}
+            placeholder="10:00"
+            style={styles.input}
+          />
+
+          {/* Stylist Dropdown (MOVE FEATURE) */}
+          <Text style={styles.label}>Select Stylist</Text>
+          <View style={styles.pickerWrapper}>
+            <Picker
+              selectedValue={stylistId}
+              onValueChange={(val) => setStylistId(val)}
+              dropdownIconColor="#fff"
+              style={{ color: "#fff" }}
+            >
+              {stylists.map((s) => (
+                <Picker.Item key={s.id} label={s.name} value={s.id} />
+              ))}
+            </Picker>
           </View>
 
+          {/* Save Button */}
           <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-            <Text style={styles.saveBtnText}>Save Changes</Text>
+            <Text style={styles.saveText}>Save Changes</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-            <Text style={styles.cancelBtnText}>Cancel</Text>
+
+          {/* Cancel */}
+          <TouchableOpacity onPress={onClose}>
+            <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
         </View>
-      </TouchableOpacity>
+      </View>
     </Modal>
   );
 }
 
-// ─── Conflict Alert helper ─────────────────────────────────────
-function checkConflict(appointments, appt) {
-  const newStart = new Date(appt.start).getTime();
-  const newEnd = new Date(appt.end).getTime();
-  return appointments.find((a) => {
-    if (a.id === appt.id || a.stylistId !== appt.stylistId) return false;
-    const s = new Date(a.start).getTime();
-    const e = new Date(a.end).getTime();
-    return newStart < e && newEnd > s;
-  });
-}
-
-// ─── Main Screen ──────────────────────────────────────────────
+// MAIN SCREEN
 export default function AgendaScreen() {
   const stylists = useSelector(selectStylists);
   const allAppts = useSelector(selectAllAppointments);
@@ -167,9 +187,16 @@ export default function AgendaScreen() {
   const { user } = usePermission();
 
   const [editAppt, setEditAppt] = useState(null);
-  const [editVisible, setEditVisible] = useState(false);
+  const [visible, setVisible] = useState(false);
 
-  // Build sections for SectionList
+  const isEditable = user.role !== "staff";
+
+  const todayDate = new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+
   const sections = useMemo(
     () =>
       stylists.map((stylist) => ({
@@ -181,259 +208,171 @@ export default function AgendaScreen() {
     [stylists, allAppts],
   );
 
-  const handleLongPress = useCallback((appt) => {
-    setEditAppt(appt);
-    setEditVisible(true);
-  }, []);
-
   const handlePress = useCallback((appt) => {
-    Alert.alert(
-      appt.clientName,
-      `Service: ${appt.service}\nTime: ${formatTime(appt.start)} – ${formatTime(appt.end)}\nStatus: ${appt.status}`,
-      [{ text: "OK" }],
-    );
+    Alert.alert(appt.clientName, appt.service);
   }, []);
 
-  const roleColors = { manager: "#6C63FF", staff: "#22c55e", admin: "#f59e0b" };
+  const handleLongPress = useCallback(
+    (appt) => {
+      if (!isEditable) {
+        Alert.alert("Access Denied", "You can only view appointments");
+        return;
+      }
+      setEditAppt(appt);
+      setVisible(true);
+    },
+    [isEditable],
+  );
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" backgroundColor="#0a0a19" />
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="light-content" />
 
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.headerTitle}>Today's Schedule</Text>
-          <Text style={styles.headerSub}>
-            Friday, October 28 · Long-press to edit
-          </Text>
+          <Text style={styles.title}>Today's Schedule</Text>
+          <Text style={styles.sub}>{todayDate}</Text>
         </View>
-        <View
-          style={[styles.roleBadge, { borderColor: roleColors[user.role] }]}
-        >
-          <Text style={[styles.roleText, { color: roleColors[user.role] }]}>
-            {user.role.toUpperCase()}
-          </Text>
-        </View>
+        <Text style={styles.role}>{user.role}</Text>
       </View>
 
-      {/* Offline Banner */}
+      {/* Offline */}
       {!isOnline && (
-        <View style={styles.offlineBanner}>
-          <Text style={styles.offlineText}>
-            ⚡ Offline · {queue.length} pending
-          </Text>
-          <TouchableOpacity onPress={goOnline} style={styles.onlineBtn}>
-            <Text style={styles.onlineBtnText}>Go Online</Text>
+        <View style={styles.banner}>
+          <Text>Offline ({queue.length})</Text>
+          <TouchableOpacity onPress={goOnline}>
+            <Text>Go Online</Text>
           </TouchableOpacity>
         </View>
       )}
 
-      {/* SectionList */}
+      {/* List */}
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        renderSectionHeader={({ section: { stylist, data } }) => (
-          <View
-            style={[styles.sectionHeader, { borderLeftColor: stylist.color }]}
-          >
-            <View style={[styles.dot, { backgroundColor: stylist.color }]} />
-            <Text style={styles.sectionTitle}>{stylist.name}</Text>
-            <Text style={styles.sectionCount}>
-              {data.length} appt{data.length !== 1 ? "s" : ""}
-            </Text>
-          </View>
+        renderSectionHeader={({ section }) => (
+          <Text style={styles.section}>{section.stylist.name}</Text>
         )}
-        renderItem={({ item, section: { stylist } }) => (
+        renderItem={({ item, section }) => (
           <StylistAppointmentItem
             appointment={item}
-            stylist={stylist}
-            onLongPress={handleLongPress}
+            stylist={section.stylist}
             onPress={handlePress}
+            onLongPress={handleLongPress}
           />
         )}
-        renderSectionFooter={({ section: { data } }) =>
-          data.length === 0 ? (
-            <View style={styles.emptySlot}>
-              <Text style={styles.emptyText}>No appointments — Empty Slot</Text>
-            </View>
-          ) : null
-        }
-        stickySectionHeadersEnabled
       />
 
-      {/* Offline toggle button */}
+      {/* FAB */}
       <TouchableOpacity
-        style={[
-          styles.fab,
-          { backgroundColor: isOnline ? "#ef4444" : "#22c55e" },
-        ]}
+        style={styles.fab}
         onPress={isOnline ? goOffline : goOnline}
       >
-        <Text style={styles.fabText}>
-          {isOnline ? "Go Offline" : "Go Online"}
-        </Text>
+        <Text style={{ color: "#fff" }}>{isOnline ? "Offline" : "Online"}</Text>
       </TouchableOpacity>
 
-      {/* Edit Modal */}
+      {/* Modal */}
       <EditTimeModal
         appointment={editAppt}
-        visible={editVisible}
-        onClose={() => setEditVisible(false)}
+        visible={visible}
+        onClose={() => setVisible(false)}
+        allAppts={allAppts}
+        stylists={stylists}
       />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#0a0a19" },
+  container: { flex: 1, backgroundColor: "#0a0a19" },
+
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
     padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.08)",
   },
-  headerTitle: { fontSize: 22, fontWeight: "800", color: "#e2e8f0" },
-  headerSub: { fontSize: 12, color: "#475569", marginTop: 2 },
-  roleBadge: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  roleText: { fontSize: 11, fontWeight: "700" },
-
-  offlineBanner: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: "rgba(239,68,68,0.15)",
-    borderBottomWidth: 1,
-    borderBottomColor: "#ef4444",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  offlineText: { color: "#ef4444", fontSize: 13, fontWeight: "600" },
-  onlineBtn: {
-    backgroundColor: "#22c55e",
+  title: { color: "#fff", fontSize: 20 },
+  sub: { color: "#aaa" },
+  role: {
+    color: "#fff",
+    backgroundColor: "#333",
+    padding: "2.6%",
     borderRadius: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
+    alignSelf: "center",
   },
-  onlineBtnText: { color: "#fff", fontSize: 11, fontWeight: "700" },
 
-  listContent: { paddingBottom: 100 },
+  section: { color: "#fff", padding: 10 },
 
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: "#0f0f1e",
-    padding: 14,
-    borderLeftWidth: 3,
-    marginTop: 8,
-  },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  sectionTitle: { fontSize: 15, fontWeight: "700", color: "#e2e8f0", flex: 1 },
-  sectionCount: { fontSize: 11, color: "#475569" },
-
-  itemRow: {
-    flexDirection: "row",
-    alignItems: "stretch",
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    gap: 10,
-  },
-  timeCol: { width: 52, alignItems: "flex-end", justifyContent: "center" },
-  timeStart: { fontSize: 13, fontWeight: "700", color: "#94a3b8" },
-  timeEnd: { fontSize: 11, color: "#475569", marginTop: 2 },
-  colorBar: { width: 3, borderRadius: 3 },
-
-  emptySlot: {
-    margin: 14,
-    padding: 20,
-    backgroundColor: "rgba(255,255,255,0.02)",
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.07)",
-    borderStyle: "dashed",
-    alignItems: "center",
-  },
-  emptyText: { color: "#475569", fontSize: 13 },
-
+  itemRow: { flexDirection: "row", padding: 10 },
+  timeCol: { width: 60 },
+  timeStart: { color: "#fff" },
+  timeEnd: { color: "#aaa" },
+  colorBar: { width: 3 },
+  banner: { backgroundColor: "red", padding: 10 },
   fab: {
     position: "absolute",
-    bottom: 24,
+    bottom: 20,
     right: 20,
-    borderRadius: 28,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    elevation: 6,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
+    backgroundColor: "blue",
+    padding: 15,
+    borderRadius: 30,
   },
-  fabText: { color: "#fff", fontWeight: "700", fontSize: 14 },
-
-  // Modal
-  modalOverlay: {
+  modalOverlay: { flex: 1, justifyContent: "flex-end" },
+  bottomSheet: { backgroundColor: "#222", padding: 20 },
+  input: { backgroundColor: "#333", color: "#fff", marginBottom: 10 },
+  overlay: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.75)",
+    backgroundColor: "rgba(0,0,0,0.7)",
   },
-  bottomSheet: {
+  sheet: {
     backgroundColor: "#1a1a2e",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    paddingBottom: 40,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.1)",
+    padding: 20,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
   },
-  handle: {
-    width: 40,
-    height: 4,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    borderRadius: 2,
-    alignSelf: "center",
-    marginBottom: 20,
-  },
-  sheetTitle: {
-    fontSize: 20,
+  title: {
+    fontSize: 18,
+    color: "#fff",
     fontWeight: "700",
-    color: "#e2e8f0",
     marginBottom: 4,
   },
-  sheetSubtitle: { fontSize: 13, color: "#64748b", marginBottom: 20 },
-  timeInputRow: { flexDirection: "row", gap: 12, marginBottom: 16 },
-  timeInputGroup: { flex: 1 },
-  inputLabel: {
-    fontSize: 11,
-    color: "#94a3b8",
-    fontWeight: "700",
-    marginBottom: 6,
+  subtitle: {
+    fontSize: 12,
+    color: "#aaa",
+    marginBottom: 16,
   },
-  timeInput: {
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.15)",
-    borderRadius: 10,
-    padding: 12,
-    color: "#e2e8f0",
-    fontSize: 16,
+  label: {
+    color: "#bbb",
+    marginTop: 10,
+    marginBottom: 4,
+  },
+  input: {
+    backgroundColor: "#2a2a40",
+    padding: 10,
+    borderRadius: 8,
+    color: "#fff",
+  },
+  pickerWrapper: {
+    backgroundColor: "#2a2a40",
+    borderRadius: 8,
+    marginTop: 5,
   },
   saveBtn: {
     backgroundColor: "#6C63FF",
-    borderRadius: 12,
-    padding: 16,
+    padding: 14,
+    borderRadius: 10,
+    marginTop: 20,
     alignItems: "center",
-    marginBottom: 10,
   },
-  saveBtnText: { color: "#fff", fontWeight: "700", fontSize: 16 },
-  cancelBtn: { padding: 12, alignItems: "center" },
-  cancelBtnText: { color: "#64748b", fontSize: 14 },
+  saveText: {
+    color: "#fff",
+    fontWeight: "700",
+  },
+  cancelText: {
+    color: "#aaa",
+    textAlign: "center",
+    marginTop: 10,
+  },
 });

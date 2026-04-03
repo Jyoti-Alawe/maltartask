@@ -17,7 +17,7 @@ import { PermissionGate } from "../components/permissions/PermissionGate";
 import AppointmentCard from "../components/appointments/AppointmentCard";
 import { formatTime } from "../data/mockData";
 
-// ─── Create Appointment Modal ─────────────────────────────────
+//Create Appointment Modal 
 function CreateModal({ visible, onClose, stylists, appointments }) {
   const { dispatchWithQueue } = useOfflineQueue();
   const [form, setForm] = useState({
@@ -157,7 +157,7 @@ function CreateModal({ visible, onClose, stylists, appointments }) {
   );
 }
 
-// ─── Main Screen ──────────────────────────────────────────────
+// Main Screen 
 export default function DashboardScreen() {
   const appointments = useSelector(selectAllAppointments);
   const stylists     = useSelector(selectStylists);
@@ -197,7 +197,6 @@ export default function DashboardScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor="#0a0a19" />
-
       <FlatList
         data={appointments}
         keyExtractor={(item) => item.id}
@@ -236,7 +235,6 @@ export default function DashboardScreen() {
           </View>
         }
       />
-
       <CreateModal
         visible={showCreate}
         onClose={() => setShowCreate(false)}
@@ -263,17 +261,13 @@ const styles = StyleSheet.create({
   sub:   { fontSize: 12, color: "#475569", marginTop: 2 },
   addBtn:{ backgroundColor: "#6C63FF", borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
   addBtnText: { color: "#fff", fontWeight: "700", fontSize: 14 },
-
   offlineBanner: { backgroundColor: "rgba(239,68,68,0.15)", marginHorizontal: 16, borderRadius: 10, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: "#ef4444" },
   offlineText:   { color: "#ef4444", fontSize: 13, fontWeight: "600" },
-
   statsRow:  { flexDirection: "row", gap: 10, paddingHorizontal: 16, marginBottom: 20 },
   statCard:  { flex: 1, backgroundColor: "rgba(255,255,255,0.04)", borderRadius: 12, padding: 14, borderTopWidth: 3, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
   statValue: { fontSize: 26, fontWeight: "800" },
   statLabel: { fontSize: 11, color: "#64748b", marginTop: 2 },
   listHeader:{ fontSize: 11, color: "#475569", fontWeight: "700", paddingHorizontal: 16, marginBottom: 10 },
-
-  // Create modal
   overlay:     { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.75)" },
   createSheet: { backgroundColor: "#1a1a2e", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40, maxHeight: "90%", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" },
   handle:      { width: 40, height: 4, backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 2, alignSelf: "center", marginBottom: 20 },
@@ -281,15 +275,12 @@ const styles = StyleSheet.create({
   label:       { fontSize: 11, color: "#94a3b8", fontWeight: "700", marginBottom: 6, letterSpacing: 0.5 },
   input:       { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.15)", borderRadius: 10, padding: 12, color: "#e2e8f0", fontSize: 14, marginBottom: 14 },
   timeRow:     { flexDirection: "row", marginBottom: 4 },
-
   stylistChip: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7, marginRight: 8, gap: 6 },
   chipDot:     { width: 8, height: 8, borderRadius: 4 },
   chipText:    { fontSize: 13, fontWeight: "600" },
-
   serviceChip:       { backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8, marginRight: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)" },
   serviceChipActive: { backgroundColor: "#6C63FF", borderColor: "#6C63FF" },
   serviceText:       { fontSize: 13, color: "#94a3b8" },
-
   createBtn:    { backgroundColor: "#6C63FF", borderRadius: 12, padding: 16, alignItems: "center", marginTop: 8, marginBottom: 10 },
   createBtnText:{ color: "#fff", fontWeight: "700", fontSize: 16 },
   cancelChip:   { padding: 12, alignItems: "center" },
